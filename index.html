@@ -312,7 +312,7 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
 <main class="wrap sec" id="addons">
   <div class="sec-head reveal">
     <h2>The addons</h2>
-    <p>Four so far. Download the zip, put it on Vercel for free, then add its link in Nuvio.</p>
+    <p>Four so far. Open an addon's setup page, pick your options, copy the link.</p>
   </div>
   <div class="grid">
 
@@ -331,7 +331,7 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
           <div><dt>Needs</dt><dd>A Nuvio account</dd></div>
           <div><dt>Works in</dt><dd>Nuvio only</dd></div>
         </dl>
-        <div class="acts"><a class="btn" data-link>Zip coming soon</a></div>
+        <div class="acts"><a class="btn" data-link>Link coming soon</a></div>
       </div>
     </article>
 
@@ -350,7 +350,7 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
           <div><dt>Needs</dt><dd>Comet and TorBox. A TorBox key is optional and checks what's cached.</dd></div>
           <div><dt>Works in</dt><dd>Nuvio, and Stremio should work too</dd></div>
         </dl>
-        <div class="acts"><a class="btn" data-link>Zip coming soon</a></div>
+        <div class="acts"><a class="btn" data-link>Link coming soon</a></div>
       </div>
     </article>
 
@@ -369,7 +369,7 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
           <div><dt>Needs</dt><dd>Your stream addon links and a free TMDB key</dd></div>
           <div><dt>Works in</dt><dd>Nuvio, and Stremio should work too</dd></div>
         </dl>
-        <div class="acts"><a class="btn" data-link>Zip coming soon</a></div>
+        <div class="acts"><a class="btn" data-link>Link coming soon</a></div>
       </div>
     </article>
 
@@ -388,7 +388,7 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
           <div><dt>Needs</dt><dd>A free TMDB key for movies. Series work without one.</dd></div>
           <div><dt>Works in</dt><dd>Nuvio, and Stremio should work too</dd></div>
         </dl>
-        <div class="acts"><a class="btn" data-link>Zip coming soon</a></div>
+        <div class="acts"><a class="btn" data-link>Link coming soon</a></div>
       </div>
     </article>
 
@@ -436,11 +436,11 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
 <section class="wrap install" id="install">
   <div class="sec-head reveal">
     <h2>Install in Nuvio</h2>
-    <p>Download, deploy for free, paste one link. The same link works in Stremio too.</p>
+    <p>Takes under a minute. The same link works in Stremio too.</p>
   </div>
   <div class="flow" id="flow" data-step="3">
     <ol class="steps">
-      <li><div><strong>Download an addon's zip and put it on Vercel</strong><span>Unzip it, then drop the folder on vercel.com/drop or run npx vercel --prod inside it. Open your new site's setup page, pick your options and copy the link. Void Home has no link: you sign in on its site instead.</span></div></li>
+      <li><div><strong>Open an addon's setup page and copy its link</strong><span>Void Home is different: it's a site where you sign in with your Nuvio account, so there's no link to copy.</span></div></li>
       <li><div><strong>In Nuvio, open Settings, then Addons, then Add Addon</strong><span>Not the Plugins section.</span></div></li>
       <li><div><strong>Paste the link into Addon URL and choose Install Addon</strong><span>Open any movie or episode and the addon's results are there.</span></div></li>
     </ol>
@@ -489,8 +489,8 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
       <div class="ans"><div><p>Void Turbo, Void Dub and Void X-Ray use the standard addon format, so they should install in Stremio the same way. Void Home changes your Nuvio account's layout, so it's Nuvio only.</p></div></div>
     </div>
     <div class="q">
-      <button type="button" aria-expanded="false">Why do I have to host these myself?</button>
-      <div class="ans"><div><p>Each addon is a small server. When you host your own, your keys stay in your own link and nothing depends on someone else's server staying up. The free Vercel plan is enough, and each zip has a README with the steps.</p></div></div>
+      <button type="button" aria-expanded="false">Where do my links and keys go?</button>
+      <div class="ans"><div><p>Into your install link. Void Dub runs on this site, so when Nuvio asks for streams, the addon links in your install link are sent here and used to fetch them. Nothing is saved in a database, but hosting platforms keep request logs that can include the link. If that bothers you, run your own copy from the source on GitHub.</p></div></div>
     </div>
     <div class="q">
       <button type="button" aria-expanded="false">Why do they say Beta?</button>
@@ -513,12 +513,18 @@ h1,h2,h3,h4,p{margin:0;text-wrap:balance}
 </footer>
 
 <script>
-// Zips that exist in /downloads. An empty string keeps the button on "Zip coming soon".
-var FILES = {
-  'void-home': '',
-  'void-turbo': '',
-  'void-dub': 'downloads/void-dub.zip',
-  'void-xray': ''
+// Where each addon's setup page lives. An empty string keeps the button on "Link coming soon".
+var LINKS = {
+  'void-home': '',                // the Void Home site
+  'void-turbo': '',               // the Void Turbo setup page
+  'void-dub': 'void-dub/configure',
+  'void-xray': ''                 // the Void X-Ray setup page
+};
+var LABELS = {
+  'void-home': 'Open Void Home',
+  'void-turbo': 'Set up Void Turbo',
+  'void-dub': 'Set up Void Dub',
+  'void-xray': 'Set up Void X-Ray'
 };
 var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -526,10 +532,11 @@ var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)')
 document.querySelectorAll('[data-addon]').forEach(function (card) {
   var id = card.getAttribute('data-addon');
   var a = card.querySelector('[data-link]');
-  var file = String(FILES[id] || '').trim();
-  if (file) {
-    a.href = file; a.setAttribute('download', '');
-    a.textContent = 'Download zip'; a.classList.add('solid');
+  var url = String(LINKS[id] || '').trim();
+  if (url) {
+    a.href = url;
+    if (/^https?:/i.test(url)) { a.target = '_blank'; a.rel = 'noopener'; }
+    a.textContent = LABELS[id]; a.classList.add('solid');
   } else {
     a.setAttribute('aria-disabled', 'true');
     a.addEventListener('click', function (e) { e.preventDefault(); });

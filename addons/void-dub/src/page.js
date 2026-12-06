@@ -57,6 +57,7 @@ const PAGE = String.raw`<!doctype html>
 </main>
 <script>
 (function () {
+  var BASE = '__BASE__';
   var $ = function (id) { return document.getElementById(id); };
   function enc(o) {
     var b = new TextEncoder().encode(JSON.stringify(o)), s = '';
@@ -70,7 +71,7 @@ const PAGE = String.raw`<!doctype html>
     for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
     return JSON.parse(new TextDecoder().decode(a));
   }
-  var m = location.pathname.match(/^\/([^\/]+)\/configure\/?$/);
+  var m = location.pathname.slice(BASE.length).match(/^\/([^\/]+)\/configure\/?$/);
   if (m) {
     try {
       var c = dec(m[1]);
@@ -84,7 +85,7 @@ const PAGE = String.raw`<!doctype html>
     var ups = $('ups').value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
     if (!ups.length) { $('url').value = ''; $('open').href = '#'; return; }
     var cfg = { upstreams: ups, dubOnly: $('dubOnly').checked, keepOthers: $('keep').checked, tmdbKey: $('tmdb').value.trim() };
-    var path = '/' + enc(cfg) + '/manifest.json';
+    var path = BASE + '/' + enc(cfg) + '/manifest.json';
     $('url').value = location.origin + path;
     $('open').href = 'stremio://' + location.host + path;
   }
@@ -105,4 +106,9 @@ const PAGE = String.raw`<!doctype html>
 </body>
 </html>`;
 
-module.exports = { PAGE };
+/** base is a fixed mount path chosen by the caller ('' or '/void-dub'), so it is safe to inline. */
+function renderPage(base = '') {
+  return PAGE.replace('__BASE__', base);
+}
+
+module.exports = { PAGE: renderPage(''), renderPage };

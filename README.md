@@ -1,54 +1,50 @@
 # AI Addons (Nuvio)
 
-A hub site for the Nuvio addons: Void Home, Void Turbo, Void Dub and Void X-Ray.
-One static page, no build step, no dependencies.
+The hub site for the Nuvio addons: Void Home, Void Turbo, Void Dub and Void X-Ray.
+A static page plus the addons that are hosted from it.
 
 Unofficial fan project. Not affiliated with Nuvio.
 
 ## What's in here
 
 ```
-index.html          the hub page
-vercel.json         clean URLs and basic security headers
-addons/<name>/      source for each addon (its own README explains setup)
-downloads/<name>.zip  the zip the site serves from each card's Download button
+index.html                 the hub page
+vercel.json                clean URLs, security headers, and the /void-dub rewrites
+addons/<name>/             source for each addon (its own README and tests)
+api/<name>/                the Vercel entry points that mount an addon on this site
 ```
 
-Right now `addons/void-dub` and `downloads/void-dub.zip` exist. The other three cards show a disabled "Zip coming soon" button until their zips are added.
+Right now Void Dub is hosted from here:
 
-## Add an addon's zip
+- Setup page: `/void-dub/configure`
+- Manifest (before setup): `/void-dub/manifest.json`
+- After setup the page gives you a personal install link: `/void-dub/<your config>/manifest.json`
 
-1. Put the source in `addons/<name>/` (for example `addons/void-turbo`).
-2. Build the zip from inside `addons/`, so it unzips to one folder:
-   `cd addons && zip -r ../downloads/<name>.zip <name> -x "*/node_modules/*"`
-3. In `index.html`, find the `FILES` block near the bottom and set the path:
+The other three cards show a disabled "Link coming soon" button until their code is added.
 
-```js
-var FILES = {
-  'void-home': '',
-  'void-turbo': '',
-  'void-dub': 'downloads/void-dub.zip',
-  'void-xray': ''
-};
-```
+## Add another addon
 
-A card with an empty path shows a disabled "Zip coming soon" button. A card with a path turns into a blue "Download zip" button that downloads straight from the site.
+1. Put its source in `addons/<name>/`.
+2. Add `api/<name>/index.js` and `api/<name>/[...path].js` that export the addon's handler. For Void Dub both files are one line:
+   `module.exports = require('../../addons/void-dub/src/handler').createHandler('/void-dub');`
+3. Add two rewrites to `vercel.json`, the same shape as the `/void-dub` ones.
+4. In `index.html`, set its path in the `LINKS` block near the bottom, for example `'void-turbo': 'void-turbo/configure'`.
 
-## Deploy the hub on Vercel
+A card with an empty link shows a disabled button. A card with a link turns into a blue button.
+
+## Deploy on Vercel
 
 Any of these works:
 
 - Import this repo at vercel.com/new. Framework preset: Other. No build command, no output directory.
 - Or from this folder: `npx vercel --prod`
-- Or unzip and drop the folder on vercel.com/drop
 
-Each addon is deployed separately by whoever uses it. See that addon's README.
+Optional: set `TMDB_API_KEY` in the project's environment variables so Void Dub works without each user adding their own free TMDB key.
 
-## Add a fifth addon
+## Privacy note
 
-Copy one `<article class="card reveal" data-addon="...">` block, give it a new `data-addon` id, then add that id to `FILES` in the script.
-Pick the artwork colors with `--c1` and `--c2` on its `.art` element.
+Void Dub fetches streams from the addon links people paste into it. Those links are part of the install link, so they reach this site's server and can appear in Vercel's request logs. Nothing is stored in a database. Anyone who wants to avoid that can run their own copy from `addons/void-dub`.
 
 ## Preview locally
 
-Open `index.html` in a browser, or run `npx serve`.
+Open `index.html` in a browser for the page alone. To run Void Dub too: `cd addons/void-dub && node server.js`, then open http://localhost:7000/configure

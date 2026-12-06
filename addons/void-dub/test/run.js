@@ -209,6 +209,38 @@ async function main() {
     assert.deepEqual(body.streams, []);
   });
 
+  console.log('\nmounted under a base path (the hub site)');
+  process.env.ALLOW_PRIVATE_UPSTREAMS = '1';
+  const mounted = http.createServer(handler.createHandler('/void-dub'));
+  await new Promise((r) => mounted.listen(0, '127.0.0.1', r));
+  const mbase = 'http://127.0.0.1:' + mounted.address().port;
+  const mget = async (path, init) => fetch(mbase + path, { redirect: 'manual', ...init });
+  await t('bare mount path redirects to its own setup page', async () => {
+    const r = await mget('/void-dub');
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get('location'), '/void-dub/configure');
+  });
+  await t('setup page knows its base path', async () => {
+    const r = await mget('/void-dub/configure');
+    assert.equal(r.status, 200);
+    assert.ok((await r.text()).includes("var BASE = '/void-dub';"));
+  });
+  await t('works whether the platform passes the original url or one rewritten under /api', async () => {
+    for (const prefix of ['/void-dub', '/api/void-dub']) {
+      const m = await (await mget(prefix + '/manifest.json')).json();
+      assert.equal(m.name, 'Void Dub');
+      assert.equal(m.behaviorHints.configurationRequired, true);
+      const c = await (await mget(prefix + '/' + cfg() + '/manifest.json')).json();
+      assert.equal(c.behaviorHints.configurationRequired, false);
+    }
+  });
+  await t('streams are served through the mount and ordered the same', async () => {
+    const r = await mget('/void-dub/' + cfg() + '/stream/movie/' + FILM.id + '.json');
+    const body = await r.json();
+    assert.equal(body.streams[0].url.replace('http://x/', ''), 'C-dub');
+  });
+  mounted.close();
+
   addon.close();
   fake.close();
   console.log(failed ? '\n' + failed + ' FAILED' : '\nall passed');

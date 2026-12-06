@@ -2,7 +2,7 @@
 
 const { decodeConfig } = require('./config');
 const { buildStreams } = require('./streams');
-const { PAGE } = require('./page');
+const { renderPage } = require('./page');
 const { version } = require('../package.json');
 
 function manifest(configured) {
@@ -27,7 +27,6 @@ function send(res, status, body, type, cache) {
   res.end(body);
 }
 const json = (res, obj, cache) => send(res, 200, JSON.stringify(obj), 'application/json; charset=utf-8', cache);
-const html = (res) => send(res, 200, PAGE, 'text/html; charset=utf-8', 'no-store');
 const safeDecode = (s) => {
   try {
     return decodeURIComponent(s);
@@ -36,7 +35,15 @@ const safeDecode = (s) => {
   }
 };
 
-async function handler(req, res) {
+/**
+ * base is where the addon is mounted: '' when it owns the whole site, '/void-dub' when it lives
+ * inside another site (the AI Addons hub). It is a fixed string from the caller, never from a request.
+ */
+function createHandler(base = '') {
+  const PAGE = renderPage(base);
+  const html = (res) => send(res, 200, PAGE, 'text/html; charset=utf-8', 'no-store');
+
+  return async function handler(req, res) {
   try {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', '*');
@@ -49,13 +56,14 @@ async function handler(req, res) {
       return send(res, 405, '{"error":"method not allowed"}', 'application/json');
     }
 
-    // On Vercel the request may arrive rewritten under /api, so strip that prefix.
-    const pathname = new URL(req.url, 'http://x').pathname.replace(/^\/api(?=\/|$)/, '');
+    // On Vercel the request may arrive rewritten under /api, and a mounted copy sits under its base path.
+    let pathname = new URL(req.url, 'http://x').pathname.replace(/^\/api(?=\/|$)/, '');
+    if (base && (pathname === base || pathname.startsWith(base + '/'))) pathname = pathname.slice(base.length);
     const parts = pathname.split('/').filter(Boolean).map(safeDecode);
 
     if (parts.length === 0 || (parts.length === 1 && parts[0] === 'index')) {
       res.statusCode = 302;
-      res.setHeader('Location', '/configure');
+      res.setHeader('Location', base + '/configure');
       return res.end();
     }
     if (parts.length === 1 && parts[0] === 'configure') return html(res);
@@ -83,6 +91,9 @@ async function handler(req, res) {
     console.error('[void-dub]', e);
     if (!res.headersSent) send(res, 500, '{"error":"internal error"}', 'application/json');
   }
+  };
 }
 
+const handler = createHandler('');
+handler.createHandler = createHandler;
 module.exports = handler;
