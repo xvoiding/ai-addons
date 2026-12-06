@@ -11,7 +11,7 @@ Unofficial fan project. Not affiliated with Nuvio.
 index.html                 the hub page
 vercel.json                clean URLs, security headers, and the /void-dub rewrites
 addons/<name>/             source for each addon (its own README and tests)
-api/<name>/                the Vercel entry points that mount an addon on this site
+api/<name>.js              the Vercel function that mounts an addon on this site
 ```
 
 Right now Void Dub is hosted from here:
@@ -25,9 +25,8 @@ The other three cards show a disabled "Link coming soon" button until their code
 ## Add another addon
 
 1. Put its source in `addons/<name>/`.
-2. Add `api/<name>/index.js` and `api/<name>/[...path].js` that export the addon's handler. For Void Dub both files are one line:
-   `module.exports = require('../../addons/void-dub/src/handler').createHandler('/void-dub');`
-3. Add two rewrites to `vercel.json`, the same shape as the `/void-dub` ones.
+2. Copy `api/void-dub.js` to `api/<name>.js` and change the handler path and mount path (`/<name>`).
+3. Add two rewrites to `vercel.json`, the same shape as the `/void-dub` ones. The second one passes the whole path in `?p=`, because Vercel's file-system catch-all (`[...path].js`) only matches one path segment, so a link like `/void-dub/<config>/manifest.json` would 404 without it.
 4. In `index.html`, set its path in the `LINKS` block near the bottom, for example `'void-turbo': 'void-turbo/configure'`.
 
 A card with an empty link shows a disabled button. A card with a link turns into a blue button.
