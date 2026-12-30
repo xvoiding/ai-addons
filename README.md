@@ -22,6 +22,16 @@ Right now Void Dub is hosted from here:
 
 The other three cards show a disabled "Link coming soon" button until their code is added.
 
+## Joyride
+
+A catalog addon that lays out the Nuvio home screen: a numbered Top 10, a holiday row that follows the date,
+and curated rows. Source is in `addons/joyride/`.
+
+- Page: `/joyride`
+- Manifest: `/joyride/manifest.json`
+- Theme and genre tiles (Nuvio collections import): `/joyride/collections.json`
+- Test: `node addons/joyride/test/run.js`
+
 ## Add another addon
 
 1. Put its source in `addons/<name>/`.

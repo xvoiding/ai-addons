@@ -8,6 +8,14 @@
     {
       "source": "/void-dub/:path*",
       "destination": "/api/void-dub?p=:path*"
+    },
+    {
+      "source": "/joyride",
+      "destination": "/api/joyride"
+    },
+    {
+      "source": "/joyride/:path*",
+      "destination": "/api/joyride?p=:path*"
     }
   ],
   "headers": [
