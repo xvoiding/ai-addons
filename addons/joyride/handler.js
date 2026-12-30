@@ -1,10 +1,25 @@
 // Joyride: a Nuvio/Stremio catalog addon that lays the home screen out like a streaming site.
 const D = require('./data');
 const art = require('./art');
+const LISTS = require('./lists');
 
 const NUVIO = 'https://catalog.nuvio.tv';
 const CINEMETA = 'https://v3-cinemeta.strem.io';
 const PAGE = 100;
+const ADDON_ID = 'app.xvoid.joyride';
+
+const SNAPSHOTS = new Map(LISTS.trim().split('\n').map(line => {
+  const [key, ids] = line.split('=');
+  return [key, ids.split(',').map(n => 'tt' + n)];
+}));
+// Genre names go in the request path, so "&" is spelled out.
+const optionName = n => n.replace(/ & /g, ' and ');
+const BROWSE = {
+  movie: [...D.MOVIE_THEMES, ...D.MOVIE_GENRES].map(e => optionName(e[0])),
+  series: [...D.TV_THEMES, ...D.TV_GENRES].map(e => optionName(e[0])),
+};
+// Genres that Cinemeta spells differently.
+const CINEMETA_GENRE = { 'Sci-Fi and Fantasy': 'Sci-Fi', 'Action and Adventure': 'Action', 'War and Politics': 'War', Reality: 'Reality-TV' };
 
 // [id, type, name, source]. The order here is the order of the rows on the home screen.
 const ROWS = [
@@ -100,7 +115,7 @@ async function enrich(item) {
   try {
     const { meta } = await cached(`${CINEMETA}/meta/${item.type}/${item.id}.json`, 864e5);
     if (!meta) return base;
-    return { ...base, description: meta.description, releaseInfo: meta.releaseInfo || meta.year, imdbRating: meta.imdbRating, genres: meta.genres || meta.genre };
+    return { ...base, name: item.name || meta.name, description: meta.description, releaseInfo: meta.releaseInfo || meta.year, imdbRating: meta.imdbRating, genres: meta.genres || meta.genre };
   } catch { return base; }
 }
 
@@ -119,23 +134,45 @@ async function top10(base) {
     if (s[i] && mix.length < 10) mix.push({ ...s[i], type: 'series' });
   }
   const day = new Date().toISOString().slice(0, 10);
-  return mix.map((x, i) => ({ ...x, rankSource: x.poster, poster: `${base}/rank/${i + 1}/${x.type}/${x.id}.webp?d=${day}`, posterShape: 'poster' }));
+  return mix.map((x, i) => ({ ...x, rankSource: x.poster, poster: `${base}/rank/${i + 1}/${x.type}/${x.id}.webp?d=${day}&v=2`, posterShape: 'poster' }));
+}
+
+// What a theme or genre tile opens.
+async function browse(type, genre, skip) {
+  if (!BROWSE[type].includes(genre)) return null;
+  const ids = SNAPSHOTS.get(`${type[0]}:${genre}`);
+  if (ids) {
+    const items = await Promise.all(ids.slice(skip, skip + PAGE).map(id => enrich({ id, type, poster: `https://images.metahub.space/poster/medium/${id}/img` })));
+    return items.filter(x => x.name);
+  }
+  const extra = `genre=${CINEMETA_GENRE[genre] || genre}${skip ? `&skip=${skip}` : ''}`;
+  const j = await cached(`${CINEMETA}/catalog/${type}/top/${extra}.json`, 36e5);
+  return (j.metas || []).map(({ id, name, poster, background, logo, description, releaseInfo, imdbRating, genres }) =>
+    ({ id, type, name, poster, background, logo, description, releaseInfo, imdbRating, genres }));
 }
 
 function manifest(base) {
   return {
-    id: 'app.xvoid.joyride',
-    version: '1.0.0',
+    id: ADDON_ID,
+    version: '1.1.0',
     name: 'Joyride',
     description: 'Top 10, holiday picks and curated rows for your home screen.',
     types: ['movie', 'series'],
     resources: ['catalog'],
     idPrefixes: ['tt', 'tmdb:'],
-    catalogs: ROWS.map(([id, type, name]) => ({ id, type, name: name || holiday().name, extra: [{ name: 'skip' }] })),
+    catalogs: [
+      ...ROWS.map(([id, type, name]) => ({ id, type, name: name || holiday().name, extra: [{ name: 'skip' }] })),
+      // Only used by the tiles, so never a home row.
+      ...['movie', 'series'].map(type => ({
+        id: 'browse', type, name: 'Browse', showInHome: false,
+        extra: [{ name: 'genre', isRequired: true, options: BROWSE[type] }, { name: 'skip' }],
+      })),
+    ],
   };
 }
 
-async function catalog(type, id, skip, base) {
+async function catalog(type, id, skip, base, genre) {
+  if (id === 'browse') return browse(type, genre, skip);
   const row = ROWS.find(r => r[0] === id && r[1] === type);
   if (!row) return null;
   if (id === 'top10') return skip ? [] : (await top10(base)).map(({ rankSource, ...x }) => x);
@@ -146,23 +183,23 @@ async function catalog(type, id, skip, base) {
 
 // Theme and genre tile folders, in Nuvio's collection import format.
 function collections(base) {
-  const make = (id, title, media, kind, list, filtersFor) => ({
+  const make = (id, title, type, kind, list) => ({
     id: 'joyride-' + id, title, pinToTop: false, focusGlowEnabled: true, viewMode: 'TABBED_GRID', showAllTab: false,
-    folders: list.map((entry, i) => ({
-      id: `joyride-${id}-${i}`, title: entry[0], tileShape: 'LANDSCAPE', hideTitle: true, focusGifEnabled: false,
-      coverImageUrl: `${base}/tile/${kind}/${i}.jpg`,
-      sources: [{ provider: 'tmdb', tmdbSourceType: 'DISCOVER', title: entry[0], mediaType: media, sortBy: 'popularity.desc', filters: filtersFor(entry) }],
-      catalogSources: [],
-    })),
+    folders: list.map((entry, i) => {
+      const source = { addonId: ADDON_ID, type, catalogId: 'browse', genre: optionName(entry[0]) };
+      return {
+        id: `joyride-${id}-${i}`, title: entry[0], tileShape: 'LANDSCAPE', hideTitle: true, focusGifEnabled: false,
+        coverImageUrl: `${base}/tile/${kind}/${i}.jpg`,
+        sources: [{ provider: 'addon', ...source }],
+        catalogSources: [source],
+      };
+    }),
   });
-  const movieTheme = e => ({ withKeywords: e[1], voteCountGte: 5 });
-  const tvTheme = e => ({ withKeywords: e[1], voteCountGte: 3, withoutGenres: '10763,10767' });
-  const genre = e => ({ withGenres: String(e[1]) });
   return [
-    make('movie-themes', 'Browse by theme: Movies', 'MOVIE', 'mt', D.MOVIE_THEMES, movieTheme),
-    make('tv-themes', 'Browse by theme: Series', 'TV', 'tt', D.TV_THEMES, tvTheme),
-    make('movie-genres', 'Movies', 'MOVIE', 'mg', D.MOVIE_GENRES, genre),
-    make('tv-genres', 'Series', 'TV', 'tg', D.TV_GENRES, genre),
+    make('movie-themes', 'Browse by theme: Movies', 'movie', 'mt', D.MOVIE_THEMES),
+    make('tv-themes', 'Browse by theme: Series', 'series', 'tt', D.TV_THEMES),
+    make('movie-genres', 'Movies', 'movie', 'mg', D.MOVIE_GENRES),
+    make('tv-genres', 'Series', 'series', 'tg', D.TV_GENRES),
   ];
 }
 
@@ -206,8 +243,14 @@ function createHandler(mount) {
       if (path === '' || path === '/' || path === '/configure') return send(200, 'text/html; charset=utf-8', page(base), 3600);
       if (path === '/manifest.json') return json(200, manifest(base), 3600);
       if (path === '/collections.json') return json(200, collections(base), 3600);
-      if ((m = path.match(/^\/catalog\/(movie|series)\/([a-z0-9-]+)(?:\/skip=(\d{1,5}))?\.json$/))) {
-        const metas = await catalog(m[1], m[2], Number(m[3] || 0), base);
+      if ((m = path.match(/^\/catalog\/(movie|series)\/([a-z0-9-]+)(?:\/([^/]{1,200}))?\.json$/))) {
+        const extra = {};
+        for (const part of (m[3] || '').split('&')) {
+          const i = part.indexOf('=');
+          if (i > 0) extra[part.slice(0, i)] = decodeURIComponent(part.slice(i + 1));
+        }
+        const skip = /^\d{1,5}$/.test(extra.skip || '') ? Number(extra.skip) : 0;
+        const metas = await catalog(m[1], m[2], skip, base, extra.genre);
         if (!metas) return json(404, { metas: [] });
         return json(200, { metas }, m[2] === 'top10' || m[2] === 'holiday' ? 3600 : 21600);
       }
@@ -229,4 +272,4 @@ function createHandler(mount) {
   };
 }
 
-module.exports = { createHandler, holidayKey, rowItems, manifest, collections, ROWS, TILE_LISTS };
+module.exports = { createHandler, holidayKey, rowItems, manifest, collections, ROWS, TILE_LISTS, BROWSE, SNAPSHOTS };

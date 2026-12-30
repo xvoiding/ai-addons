@@ -22,7 +22,8 @@ async function fetchImage(url) {
   return Buffer.from(await r.arrayBuffer());
 }
 
-// 500x750 transparent card: big outlined number behind, poster in front.
+// 500x750 card on the app's near-black: big outlined number behind, poster in front.
+// (Solid, because Nuvio paints a grey box behind see-through posters.)
 // "10" gets a slightly smaller poster so both digits stay readable.
 async function rankPoster(n, posterUrl) {
   const size = 450;
@@ -37,7 +38,7 @@ async function rankPoster(n, posterUrl) {
   const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w}" height="${box.h}"><rect width="${box.w}" height="${box.h}" rx="20"/></svg>`);
   const poster = await sharp(await fetchImage(posterUrl)).resize(box.w, box.h, { fit: 'cover' }).ensureAlpha()
     .composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
-  return sharp({ create: { width: 500, height: 750, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  return sharp({ create: { width: 500, height: 750, channels: 3, background: '#0d0d0d' } })
     .composite([{ input: Buffer.from(number), top: 0, left: 0 }, { input: poster, top: box.top, left: box.left }])
     .webp({ quality: 86 }).toBuffer();
 }
